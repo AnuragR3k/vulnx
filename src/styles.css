@@ -252,6 +252,65 @@ a:hover > .arrow, button:hover > .arrow { transform: translateX(3px); }
   .head-row .text-link { margin-left: 0; }
 }
 
+/* ---------- Motion ----------
+   One entrance on load (headline, then the board's tiles); the board sweeps while a scan runs and
+   deals its tiles again with the result; the score counts up; a layer replays its log when picked;
+   the footer name rises once. Everything rests under prefers-reduced-motion. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero h1 .line { display: block; animation: rise 800ms var(--ease) both; }
+  .hero h1 .line + .line { animation-delay: 120ms; }
+  .hero__lead, .scan { animation: fade-up 700ms var(--ease) 260ms both; }
+  .board { animation: fade-in 600ms var(--ease) 200ms both; }
+
+  /* tiles land one after another: on load and after every scan */
+  .tile { animation: tile-in 520ms var(--ease) both; animation-delay: calc(360ms + var(--i, 0) * 55ms); }
+  .board__letter { animation: stamp 460ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both 300ms; }
+
+  /* while a scan runs: a light sweeps down the board and the tiles breathe */
+  .board.is-scanning { position: relative; overflow: hidden; }
+  .board.is-scanning::after {
+    content: ""; position: absolute; left: 0; right: 0; top: -30%; height: 30%; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgb(198 241 53 / 0.35) 70%, rgb(198 241 53 / 0.9) 98%, transparent);
+    animation: sweep 1.6s linear infinite;
+  }
+  .board.is-scanning .tile { animation: breathe 1.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 90ms); }
+  .board.is-scanning .tile__status { visibility: hidden; }
+  .board.is-scanning .board__letter { animation: blink 1s steps(2) infinite; }
+
+  /* the report rows land after a scan */
+  .evidence.is-fresh .evidence__row { animation: fade-up 520ms var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+  /* a layer replays its scan log when picked */
+  .layer { animation: fade-in 260ms ease-out both; }
+  .term__lines li { animation: type-in 320ms var(--ease) both; animation-delay: calc(140ms + var(--i, 0) * 180ms); }
+  .term__lines li.is-flag { background: linear-gradient(90deg, var(--lime) 50%, transparent 50%) 100% 0 / 200% 100% no-repeat;
+    animation: type-in 320ms var(--ease) both, flag 500ms var(--ease) forwards; animation-delay: calc(140ms + var(--i, 0) * 180ms), calc(300ms + var(--i, 0) * 180ms); }
+
+  /* hover answers the pointer */
+  .tile { transition: transform 200ms var(--ease), box-shadow 200ms var(--ease); }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 0 -2px var(--tc, var(--g3)); }
+  .evidence__side { transition: border-left-width 200ms var(--ease); }
+  .evidence__row:hover .evidence__side { border-left-width: 6px; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+
+  /* the footer name rises letter by letter, once */
+  .footer__word span { display: inline-block; transform: translateY(0.6em); opacity: 0; }
+  .footer__word.is-in span { animation: letter 900ms var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+}
+
+@keyframes rise { from { transform: translateY(0.35em); opacity: 0; clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -20% 0); } }
+@keyframes fade-up { from { transform: translateY(12px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes tile-in { from { transform: translateY(10px) scale(0.97); opacity: 0; } }
+@keyframes stamp { from { transform: scale(1.35) rotate(-6deg); opacity: 0; } }
+@keyframes sweep { to { top: 100%; } }
+@keyframes breathe { 50% { opacity: 0.45; } }
+@keyframes blink { 50% { opacity: 0.35; } }
+@keyframes type-in { from { transform: translateX(-8px); opacity: 0; } }
+@keyframes flag { to { background-position: 0 0; } }
+@keyframes letter { to { transform: none; opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
