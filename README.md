@@ -4,6 +4,8 @@
 
 VulnX is a cybersecurity tool built to automate common web reconnaissance and vulnerability discovery workflows. It combines security checks, reconnaissance, and scan results into a single workflow.
 
+![VulnX report for an example site: grade C, two findings and the security header checklist](docs/screenshot.png)
+
 ## Features
 
 - 🔎 Web reconnaissance
