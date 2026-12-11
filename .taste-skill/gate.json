@@ -1,0 +1,227 @@
+{
+ "start": "2026-12-11T17:02:33.690Z",
+ "round": 2,
+ "idle": 0,
+ "errors": 0,
+ "status": "pass",
+ "history": [
+  {
+   "at": "2026-12-11T17:08:03.348Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 17,
+   "round": 1,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-12-11T17:12:02.519Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 3,
+   "round": 2,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-12-11T17:13:58.626Z",
+   "mode": "manual",
+   "status": "pass",
+   "fails": 0,
+   "round": 2,
+   "reused": false,
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": "dist/index.html",
+  "dir": "/home/claude/vulnx",
+  "kind": "software",
+  "start": "2026-12-11T17:02:33.690Z",
+  "by": "start.mjs",
+  "url": null,
+  "root": "dist",
+  "category": "website security scanner",
+  "primary": "Scan a site"
+ },
+ "manual": true,
+ "roundKey": "0608a16e2c43b196:a33db94e",
+ "roundFree": false,
+ "idleFree": false,
+ "blockKey": null,
+ "fp": "ca4211ece25e8196",
+ "page": "dist/index.html",
+ "found": {
+  "fails": [
+   {
+    "check": "sparse",
+    "where": "#outside section.section.mo-la \"Outside-in security checks VulnX\"",
+    "msg": "its content fills 38% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#outside section.section.mo-la \"Outside-in security checks VulnX\""
+    ]
+   }
+  ],
+  "warns": [
+   {
+    "check": "nav",
+    "where": "header.nav.nav--centre > div.wrap.nav__bar > a.nav__logo \"V VulnX\"",
+    "msg": "the nav is lopsided: its first item starts 6px inside the content's edge (80px), while its last ends on the other edge",
+    "fix": "start the nav's first item and end its last on the content's two edges",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "same-action",
+    "where": "div.wrap > div.grid > div.span-6.start-7 > a.link \"Scan a site\"",
+    "msg": "\"Scan a site\" is a button in one place and a text link in another: one action in two looks",
+    "fix": "show one action one way: the same button wherever it repeats, or a text link everywhere",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-buttons",
+    "where": "header.nav.nav--centre > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Scan a site\"",
+    "msg": "\"Scan a site\" does not start with a verb (book, buy, try, start, get, see...)",
+    "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#faq / footer#contact",
+    "msg": "273px between these sections, +47% against the median 186px of gaps at a change of ground",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#report / section#faq",
+    "msg": "uneven space at the edge of a band: 114px outside its edge, 72px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(1) > a.nav__link \"How it works\"",
+    "msg": "\"How it works\" opens a section headed \"How VulnX tests each linked page\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "fade-cut",
+    "where": "ul.ui-win__rows.vx-list > li:nth-of-type(8) > button.vx-list__row > span.ui-win__who \"Reflected XSS\"",
+    "msg": "3 lines of div.ui.ui-panel fade out under its edge (\"Reflected XSS\", \"No page failed\", \"Pass\"): drawn at a fraction of #dfdedb on #26251e, half-erased",
+    "fix": "fit the mock's rows inside its panel (fewer rows, a taller panel), or end the fade below the last whole row: no row half-erased",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "section#faq \"Questions about scanning\"",
+    "msg": "1 section over 90 words a screen outside the UI mocks (\"Questions about scanning\" 143); 63 words a screen across the page (316 words in 5 screens): a tech page says it in about 80 or fewer",
+    "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-current",
+    "where": "header.nav.nav--centre",
+    "msg": "the nav stays on screen with 3 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+    "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "action-repeat",
+    "where": "header.nav.nav--centre > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary:nth-of-type(2) \"scan a site\"",
+    "msg": "\"scan a site\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+    "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "tap-size",
+    "where": "div#scan-form-root > form.vx-scan > label.vx-consent > input",
+    "msg": "a 342x43px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     390,
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.at-rise.to-edge > div.ui.ui-panel > div.ui-code__hint > span:nth-of-type(2) \"The script came back unescaped: flagged \"",
+    "msg": "cut 15px at the bottom by the overflow of section#how > div.wrap > div.grid > div.frame.frame--split: a fragment run out through its panel's edge",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   }
+  ],
+  "crashed": [],
+  "seconds": {
+   "consistency": 88,
+   "layout": 4
+  }
+ },
+ "open": [],
+ "waived": [
+  {
+   "check": "sparse",
+   "where": "#outside section.section.mo-la \"Outside-in security checks VulnX\"",
+   "msg": "its content fills 38% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#outside section.section.mo-la \"Outside-in security checks VulnX\""
+   ],
+   "reason": "The dealt letters-assemble statement is a picture-less section by the plan's own rule (sections.md 1); at 390 the moment sets its own phone size, so two lines of statement and one paragraph leave it under 55% full. Adding a picture would break the statement moment's recipe."
+  }
+ ],
+ "warnCount": 12,
+ "at": "2026-12-11T17:13:58.627Z"
+}
