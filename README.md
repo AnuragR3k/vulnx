@@ -12,13 +12,11 @@ VulnX is a cybersecurity tool built to automate common web reconnaissance and vu
 - 🔐 SSL/TLS certificate analysis
 - 📊 Scan result visualization
 - 🤖 Automated security testing workflow
-- 💾 SQLite-based result storage
 
 ## Tech Stack
 
 - **Frontend:** React, Vite
 - **Backend:** Python, Flask
-- **Database:** SQLite
 - **Security:** Web reconnaissance, XSS testing, SSL/TLS analysis
 - **Environment:** Linux
 
@@ -46,6 +44,8 @@ npm run dev
 ```
 
 SIEM forwarding (Elasticsearch / Wazuh) is optional: see [README_SIEM.md](README_SIEM.md).
+
+On Vercel, set `VITE_API_URL` in the project settings to the Railway backend URL.
 
 ## Use Cases
 
