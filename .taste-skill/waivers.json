@@ -1,7 +1,0 @@
-[
- {
-  "check": "sparse",
-  "target": "#outside section.section.mo-la",
-  "reason": "The dealt letters-assemble statement is a picture-less section by the plan's own rule (sections.md 1); at 390 the moment sets its own phone size, so two lines of statement and one paragraph leave it under 55% full. Adding a picture would break the statement moment's recipe."
- }
-]
