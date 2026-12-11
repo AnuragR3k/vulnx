@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist-mono";
 import "./styles.css";
+import { ReactLenis } from "lenis/react";
+import ScrollStatement from "./ScrollStatement.jsx";
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const REPO = "https://github.com/AnuragR3k/vulnx";
@@ -433,6 +435,7 @@ function App() {
         </section>
 
         <Report report={report} />
+        <ScrollStatement />
         <Layers />
 
         <section className="section" id="questions" aria-labelledby="questions-h">
@@ -491,6 +494,7 @@ function App() {
           </p>
           <div className="footer__legal">
             <span>Scan only sites you own or have permission to test.</span>
+            <span>Scroll animation adapted from <a href="https://skiper-ui.com">Skiper UI</a> (Skiper 31)</span>
             <span>© {year} VulnX</span>
           </div>
         </div>
@@ -499,4 +503,6 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+// Lenis smooths the page's scroll for the Skiper 31 animation; skipped under reduced motion.
+const root = createRoot(document.getElementById("root"));
+root.render(reducedMotion() ? <App /> : <ReactLenis root><App /></ReactLenis>);
