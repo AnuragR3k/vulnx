@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "./page.css";
+import "@fontsource-variable/geist-mono";
+import "./styles.css";
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+const REPO = "https://github.com/AnuragR3k/vulnx";
 
-// What the windows show before the first scan: a report for example.com in the shape the API returns.
+// Shown before the first scan: example.com in the shape the API returns.
 const FIRST_REPORT = {
   target: "https://example.com/",
   scannedAt: null,
@@ -32,10 +33,48 @@ const FIRST_REPORT = {
 
 const STATUS = { pass: "Pass", warn: "Weak", fail: "Missing" };
 
-function tone(grade) {
-  if (!grade) return "f";
-  return grade.startsWith("A") ? "a" : grade[0].toLowerCase();
-}
+const LAYERS = [
+  {
+    id: "headers", tone: "cobalt", name: "Security headers",
+    line: "VulnX reads the response headers of your address and grades six of them.",
+    loop: [["GET", "/ HTTP/1.1"], ["READ", "strict-transport-security"], ["FLAG", "content-security-policy: not sent"], ["SCORE", "41 of 100 points"]],
+    flag: 2,
+    measures: ["HSTS", "CSP", "X-Frame-Options", "Referrer-Policy"],
+    result: "A letter grade from A+ to F, with the value each header sent.",
+  },
+  {
+    id: "tls", tone: "mint", name: "TLS certificate",
+    line: "VulnX opens a TLS connection and reads the protocol, the issuer and the expiry date.",
+    loop: [["OPEN", "example.com:443"], ["READ", "TLSv1.3, issued by DigiCert"], ["CHECK", "expires in 80 days"], ["SCORE", "24 of 40 points"]],
+    flag: -1,
+    measures: ["Protocol", "Issuer", "Days left"],
+    result: "The certificate facts, and a warning when it expires within 30 days.",
+  },
+  {
+    id: "xss", tone: "amber", name: "Reflected XSS",
+    line: "VulnX follows your links one level deep and sends a script tag to each page.",
+    loop: [["CRAWL", "/ found 12 links"], ["SEND", "?input=<script>alert('XSS')</script>"], ["FLAG", "/search printed it back unescaped"], ["DONE", "12 pages tested"]],
+    flag: 2,
+    measures: ["Every same-site link", "Query input"],
+    result: "Each page that printed the script back, with its address.",
+  },
+  {
+    id: "sql", tone: "coral", name: "SQL error leaks",
+    line: "VulnX sends three quote probes to each page and looks for database error text.",
+    loop: [["SEND", "?id=' OR '1'='1"], ["READ", "response body, 4.1 kB"], ["FLAG", "\"SQL syntax\" found in /item"], ["DONE", "3 probes a page"]],
+    flag: 2,
+    measures: ["Quote probes", "Error text"],
+    result: "Each address whose response leaked a database error.",
+  },
+];
+
+const QUESTIONS = [
+  ["Which sites can I scan?", "Only sites you own or have written permission to test. The XSS and SQL probes send real test input to the site."],
+  ["Does VulnX keep my results?", "No. The report lives in your browser tab and the server stores nothing. Download it if you want a copy."],
+  ["Why was my address refused?", "It resolves to a private, local or reserved address. VulnX only scans hosts on the public internet, and checks every redirect too."],
+  ["How long does a scan take?", "Usually 10 to 40 seconds, depending on how many links the page has and how fast the site answers."],
+  ["Can VulnX run on my own server?", "Yes. Clone the repository, install the Python requirements and run app.py, then start the frontend with npm."],
+];
 
 function host(url) {
   try {
@@ -45,50 +84,77 @@ function host(url) {
   }
 }
 
-/* Every row of the report window: six headers, the certificate, then the two injection tests. */
+function tone(grade) {
+  if (!grade) return "f";
+  return grade.startsWith("A") ? "a" : grade[0].toLowerCase();
+}
+
+/* Every check of a report as one row: six headers, the certificate, then the two injection tests. */
 function checks(report) {
   const g = report.grade;
   const rows = (g?.headers ?? []).map((h) => ({
-    id: h.name,
-    name: h.name,
-    sub: h.detail && h.detail !== "Missing" ? h.detail : "Not sent",
-    status: h.status,
-    points: `${h.points}/${h.max_points}`,
-    body: h.description,
-    value: h.detail && h.detail !== "Missing" ? `${h.name.toLowerCase()}: ${h.detail}` : null,
+    id: h.name, kind: "Header", tone: "cobalt", name: h.name, status: h.status,
+    points: `${h.points}/${h.max_points} pts`, body: h.description,
+    value: h.detail && h.detail !== "Missing" ? `${h.name.toLowerCase()}: ${h.detail}` : "Not sent",
   }));
   if (g?.ssl) {
     const c = g.ssl.certificate;
     rows.push({
-      id: "tls",
-      name: "TLS certificate",
-      sub: c ? `${g.ssl.protocol ?? "TLS"}, ${c.days_remaining} days left` : g.ssl.enabled ? g.ssl.protocol : "No HTTPS",
+      id: "tls", kind: "TLS", tone: "mint", name: "TLS certificate",
       status: !g.ssl.enabled ? "fail" : g.ssl.issues?.length ? "warn" : "pass",
-      points: `${g.ssl.points}/${g.ssl.max_points}`,
-      body: c ? `Issued by ${c.issuer}. Expires ${new Date(c.valid_until).toLocaleDateString(undefined, { dateStyle: "medium" })}.` : "The site did not answer over HTTPS.",
-      value: g.ssl.issues?.length ? g.ssl.issues.join("\n") : null,
+      points: `${g.ssl.points}/${g.ssl.max_points} pts`,
+      body: c ? `${g.ssl.protocol ?? "TLS"}, issued by ${c.issuer}.` : "The site did not answer over HTTPS.",
+      value: c ? `expires ${new Date(c.valid_until).toLocaleDateString(undefined, { dateStyle: "medium" })}, ${c.days_remaining} days left${g.ssl.issues?.length ? `\n${g.ssl.issues.join("\n")}` : ""}` : "No certificate",
     });
   }
-  for (const [type, label] of [["XSS", "Reflected XSS"], ["SQL Injection", "SQL error leaks"]]) {
+  for (const [type, label, t, body] of [
+    ["XSS", "Reflected XSS", "amber", "A script tag sent to each linked page, then searched for in the response."],
+    ["SQL Injection", "SQL error leaks", "coral", "Quote probes sent to each linked page, then the response searched for database errors."],
+  ]) {
     const hits = report.findings.filter((f) => f.type === type);
     rows.push({
-      id: type,
-      name: label,
-      sub: hits.length ? `${hits.length} ${hits.length === 1 ? "page" : "pages"} failed` : "No page failed",
-      status: hits.length ? "fail" : "pass",
-      points: hits.length ? String(hits.length) : "0",
-      body: type === "XSS"
-        ? "A script tag sent in a query parameter, then read back from each linked page."
-        : "Quote probes sent in a query parameter, then each response searched for database errors.",
-      value: hits.length ? hits.map((h) => h.url).join("\n") : null,
+      id: type, kind: "Probe", tone: t, name: label, status: hits.length ? "fail" : "pass",
+      points: `${hits.length} ${hits.length === 1 ? "page" : "pages"} failed`, body,
+      value: hits.length ? hits.map((h) => h.url).join("\n") : "No page failed",
     });
   }
   return rows;
 }
 
-function ScanForm({ onReport, busy, setBusy }) {
+function Arrow() {
+  return (
+    <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function Tag({ tone: t = "ink", children }) {
+  return (
+    <p className={`tag tag--${t}`}>
+      <span className="tag__sq" aria-hidden="true" />
+      {children}
+    </p>
+  );
+}
+
+function Logo() {
+  return (
+    <a className="logo" href="#top">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+        <rect width="32" height="32" fill="#0a0e0c" />
+        <path d="M8 11l8 11 8-11" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="square" />
+        <rect x="22" y="6" width="5" height="5" fill="#c6f135" />
+      </svg>
+      VulnX
+    </a>
+  );
+}
+
+function ScanForm({ onReport }) {
   const [url, setUrl] = useState("");
   const [allowed, setAllowed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [seconds, setSeconds] = useState(0);
 
@@ -128,59 +194,46 @@ function ScanForm({ onReport, busy, setBusy }) {
   }
 
   return (
-    <form className="vx-scan" onSubmit={submit} noValidate>
-      <div className="field">
-        <label htmlFor="vx-url">Website address</label>
-        <div className="vx-scan__row">
-          <input id="vx-url" name="url" type="text" inputMode="url" autoComplete="url" spellCheck="false"
-            value={url} onChange={(e) => setUrl(e.target.value)} aria-describedby="vx-url-err" aria-invalid={error ? "true" : undefined} />
-          <button className="btn btn--primary" type="submit" disabled={busy}>
-            {busy ? `Scanning, ${seconds}s` : "Scan a site"}
-          </button>
-        </div>
+    <form className="scan" id="scan" onSubmit={submit} noValidate>
+      <label className="scan__label" htmlFor="vx-url">Website address</label>
+      <div className="scan__row">
+        <input id="vx-url" type="text" inputMode="url" autoComplete="url" spellCheck="false" placeholder="example.com"
+          value={url} onChange={(e) => setUrl(e.target.value)} aria-describedby="vx-status" aria-invalid={error ? "true" : undefined} />
+        <button className="btn btn--ink" type="submit" disabled={busy}>
+          {busy ? `Scanning ${seconds}s` : "Scan a site"}
+          {!busy && <Arrow />}
+        </button>
       </div>
-      <label className="vx-consent">
+      <label className="scan__consent">
         <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} />
-        <span>I own this site or have written permission to test it</span>
+        I own this site or have written permission to test it
       </label>
-      <p className="vx-scan__status" id="vx-url-err" role="status">
+      <p className={`scan__status${error ? " is-error" : ""}`} id="vx-status" role="status">
         {error ?? (busy ? "Most scans take 10 to 40 seconds." : "")}
       </p>
     </form>
   );
 }
 
-function Bar({ report, children }) {
-  return (
-    <div className="ui-win__bar">
-      <span className="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span className="ui-win__crumb">VulnX <i>/</i> <b>{host(report.target)}</b></span>
-      <span className="ui-spacer"></span>
-      {children}
-    </div>
-  );
-}
-
-function HeroReport({ report }) {
-  const g = report.grade;
+/* Hero picture: every check as a tile on the dotted paper, coloured by its result. */
+function CheckBoard({ report }) {
   const rows = checks(report);
+  const g = report.grade;
   return (
-    <div className="ui ui-panel vx-hero-report" role="img" aria-label={`Report for ${host(report.target)}: grade ${g?.grade ?? "none"}`}>
-      <Bar report={report}>
-        <span className="ui-chip ui-chip--plain">{report.scannedAt ?? "Last scan"}</span>
-      </Bar>
-      <div className="vx-hero-report__head">
-        <span className={`vx-grade vx-tone-${tone(g?.grade)}`}>{g?.grade ?? "?"}</span>
-        <div>
-          <p className="vx-hero-report__score">{g ? `${g.score} of 100 points` : "No grade"}</p>
-          <p className="vx-hero-report__sum">{g?.summary ?? "The site could not be graded."}</p>
-        </div>
+    <div className="board paper" role="img" aria-label={`Grade ${g?.grade ?? "none"} for ${host(report.target)}: ${rows.filter((r) => r.status === "pass").length} of ${rows.length} checks passed`}>
+      <div className={`board__grade tone-${tone(g?.grade)}`}>
+        <span className="board__letter">{g?.grade ?? "?"}</span>
+        <span className="board__meta">
+          <span className="mono">{host(report.target)}</span>
+          <span className="mono">{g ? `${g.score} / 100` : "no grade"}</span>
+        </span>
       </div>
-      <ul className="vx-rows">
+      <ul className="board__tiles">
         {rows.map((r) => (
-          <li key={r.id}>
-            <span className="vx-rows__name">{r.name}</span>
-            <span className={`vx-chip vx-chip--${r.status}`}>{STATUS[r.status]}</span>
+          <li key={r.id} className={`tile tile--${r.status} tile--${r.tone}`}>
+            <span className="tile__kind mono">{r.kind}</span>
+            <span className="tile__name">{r.name}</span>
+            <span className="tile__status mono">{STATUS[r.status]}</span>
           </li>
         ))}
       </ul>
@@ -188,85 +241,225 @@ function HeroReport({ report }) {
   );
 }
 
-function AppReport({ report }) {
+function Report({ report }) {
   const rows = checks(report);
-  const [openId, setOpenId] = useState(rows[0]?.id);
-  useEffect(() => setOpenId(checks(report)[0]?.id), [report]);
-  const open = rows.find((r) => r.id === openId) ?? rows[0];
+  const failed = rows.filter((r) => r.status !== "pass").length;
 
   function download() {
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    const body = rows.map((r) => `<tr><td>${esc(STATUS[r.status])}</td><td>${esc(r.name)}</td><td>${esc(r.points)}</td><td>${esc(r.value ?? r.sub)}</td></tr>`).join("");
-    const html = `<!doctype html><meta charset="utf-8"><title>VulnX report: ${esc(host(report.target))}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#26251e}td{border-top:1px solid #ccc;padding:8px 6px;vertical-align:top}table{border-collapse:collapse;width:100%}</style><h1>VulnX report: ${esc(host(report.target))}</h1><p>Grade ${esc(report.grade?.grade ?? "none")}, ${esc(report.grade?.score ?? 0)} of 100. ${esc(report.grade?.summary ?? "")}</p><p>Scanned ${esc(report.scannedAt ?? "")}</p><table>${body}</table>`;
+    const body = rows.map((r) => `<tr><td>${esc(STATUS[r.status])}</td><td>${esc(r.name)}</td><td>${esc(r.points)}</td><td>${esc(r.value)}</td></tr>`).join("");
+    const html = `<!doctype html><meta charset="utf-8"><title>VulnX report: ${esc(host(report.target))}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#0a0e0c}td{border-top:1px solid #ccc;padding:8px 6px;vertical-align:top;white-space:pre-wrap}table{border-collapse:collapse;width:100%}</style><h1>VulnX report: ${esc(host(report.target))}</h1><p>Grade ${esc(report.grade?.grade ?? "none")}, ${esc(report.grade?.score ?? 0)} of 100. ${esc(report.grade?.summary ?? "")}</p><p>Scanned ${esc(report.scannedAt ?? "")}</p><table>${body}</table>`;
     const href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-    const a = Object.assign(document.createElement("a"), { href, download: `vulnx-${host(report.target).replace(/[^a-z0-9]+/gi, "-")}.html` });
-    a.click();
+    Object.assign(document.createElement("a"), { href, download: `vulnx-${host(report.target).replace(/[^a-z0-9]+/gi, "-")}.html` }).click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
 
   return (
-    <div className="ui app vx-app">
-      <div className="app__pane app__pane--list">
-        <div className="ui ui-panel ui-win">
-          <Bar report={report} />
-          <div className="ui-win__main">
-            <div className="ui-win__cols" aria-hidden="true"><span>Check</span><span>Found</span><span>Result</span></div>
-            <ul className="ui-win__rows vx-list">
-              {rows.map((r) => (
-                <li key={r.id}>
-                  <button type="button" className={`vx-list__row${r.id === open?.id ? " is-on" : ""}`} aria-pressed={r.id === open?.id} onClick={() => setOpenId(r.id)}>
-                    <span className="ui-win__who">{r.name}</span>
-                    <span className="ui-win__sub">{r.sub}</span>
-                    <span className={`vx-chip vx-chip--${r.status}`}>{STATUS[r.status]}</span>
+    <section className="section" id="report" aria-labelledby="report-h" tabIndex={-1}>
+      <div className="wrap">
+        <div className="head-row">
+          <h2 id="report-h">Checks, with evidence</h2>
+          <p className="mono head-row__meta">
+            {host(report.target)} · {report.scannedAt ?? "last scan"} · {rows.length} checks · {failed} to fix
+          </p>
+          {report.scannedAt && (
+            <button type="button" className="text-link" onClick={download}>Download report <Arrow /></button>
+          )}
+        </div>
+        <ul className="evidence">
+          {rows.map((r) => (
+            <li key={r.id} className={`evidence__row is-${r.status}`}>
+              <p className="evidence__side mono">
+                <span>{r.kind}</span>
+                <span>{r.points}</span>
+              </p>
+              <div className="evidence__main">
+                <p className="evidence__src mono">
+                  <span className={`chip chip--${r.status}`}>{STATUS[r.status]}</span>
+                </p>
+                <h3>{r.name}</h3>
+                <p className="evidence__body">{r.body}</p>
+                <pre className="evidence__value"><code>{r.value}</code></pre>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Layers() {
+  const [i, setI] = useState(0);
+  const layer = LAYERS[i];
+  return (
+    <section className="section" id="checks" aria-labelledby="checks-h">
+      <div className="wrap">
+        <div className="split-head">
+          <div>
+            <Tag tone="ink">Checks</Tag>
+            <h2 id="checks-h">Four checks. <span className="dim">Each with its own layer.</span></h2>
+          </div>
+          <p className="split-head__aside">Every scan runs all four, from the outside in: the headers your server sends, the certificate it presents, then the pages behind its links.</p>
+        </div>
+        <div className="layers">
+          <div className="layers__pick">
+            <div className="stack" aria-hidden="true">
+              {LAYERS.map((l, n) => (
+                <span key={l.id} className={`stack__plate tone-bg-${l.tone}${n === i ? " is-on" : ""}`} style={{ "--n": n }} />
+              ))}
+            </div>
+            <ul className="layers__list">
+              {LAYERS.map((l, n) => (
+                <li key={l.id}>
+                  <button type="button" aria-pressed={n === i} className={n === i ? "is-on" : ""} onClick={() => setI(n)}>
+                    <span className={`layers__sq tone-bg-${l.tone}`} aria-hidden="true" />
+                    {l.name}
                   </button>
                 </li>
               ))}
             </ul>
           </div>
+          <div className={`layer tone-bg-${layer.tone}`} aria-live="polite">
+            <p className="mono layer__count">Layer {String(i + 1).padStart(2, "0")} of 04</p>
+            <h3>{layer.name}</h3>
+            <p className="layer__line">{layer.line}</p>
+            <div className="term">
+              <p className="term__bar mono"><span>Scan log</span><span>{layer.id}</span></p>
+              <ol className="term__lines">
+                {layer.loop.map(([verb, text], n) => (
+                  <li key={verb + n} className={n === layer.flag ? "is-flag" : ""}>
+                    <span className="mono term__verb">{verb}</span>
+                    <span className="mono">{text}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <ul className="layer__chips">
+              {layer.measures.map((m) => <li key={m}>{m}</li>)}
+            </ul>
+            <p className="mono layer__label">What you get</p>
+            <p className="layer__result">{layer.result}</p>
+          </div>
         </div>
       </div>
-      <div className="app__pane app__pane--open">
-        {open && (
-          <div className="ui ui-panel vx-open" aria-live="polite">
-            <div className="vx-open__head">
-              <h3>{open.name}</h3>
-              <span className={`vx-chip vx-chip--${open.status}`}>{STATUS[open.status]}</span>
-            </div>
-            <p className="vx-open__points">{open.id === "XSS" || open.id === "SQL Injection" ? `${open.points} failed pages` : `${open.points} points`}</p>
-            <p className="vx-open__body">{open.body}</p>
-            <pre className="vx-open__value"><code>{open.value ?? "Nothing to show: the check passed or the header was not sent."}</code></pre>
-            {report.scannedAt && (
-              <button type="button" className="btn btn--secondary vx-open__dl" onClick={download}>Download the report</button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+    </section>
   );
 }
 
 function App() {
   const [report, setReport] = useState(FIRST_REPORT);
-  const [busy, setBusy] = useState(false);
-  const formRoot = document.getElementById("scan-form-root");
-  const heroRoot = document.getElementById("hero-report-root");
-  const appRoot = document.getElementById("app-report-root");
 
   function onReport(next) {
     setReport(next);
-    document.getElementById("report")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    requestAnimationFrame(() => {
+      const el = document.getElementById("report");
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
   }
+
+  const year = useMemo(() => new Date().getFullYear(), []);
 
   return (
     <>
-      {formRoot && createPortal(<ScanForm onReport={onReport} busy={busy} setBusy={setBusy} />, formRoot)}
-      {heroRoot && createPortal(<HeroReport report={report} />, heroRoot)}
-      {appRoot && createPortal(<AppReport report={report} />, appRoot)}
+      <a className="skip" href="#scan">Skip to the scanner</a>
+      <header className="nav">
+        <div className="wrap nav__bar">
+          <Logo />
+          <nav className="nav__links" aria-label="Main">
+            <a href="#report">Report</a>
+            <a href="#checks">Checks</a>
+            <a href="#questions">Questions</a>
+            <a href={REPO}>Source</a>
+          </nav>
+          <a className="btn btn--ink btn--sm" href="#scan">Scan a site</a>
+        </div>
+      </header>
+
+      <main id="top">
+        <section className="hero" aria-labelledby="hero-h">
+          <div className="wrap">
+            <h1 id="hero-h">
+              Scan your website.
+              <span className="dim">See what attackers see.</span>
+            </h1>
+            <div className="hero__body">
+              <div className="hero__text">
+                <p className="hero__lead">
+                  VulnX grades six security headers and the TLS certificate, then tests the pages behind
+                  your links for reflected XSS and SQL error leaks. Free, open source, no account.
+                </p>
+                <ScanForm onReport={onReport} />
+              </div>
+              <CheckBoard report={report} />
+            </div>
+          </div>
+        </section>
+
+        <Report report={report} />
+        <Layers />
+
+        <section className="section" id="questions" aria-labelledby="questions-h">
+          <div className="wrap">
+            <div className="head-row">
+              <h2 id="questions-h">Questions, answered once</h2>
+              <a className="text-link" href={REPO}>Read the source code <Arrow /></a>
+            </div>
+            <ol className="qa">
+              {QUESTIONS.map(([q, a], n) => (
+                <li key={q}>
+                  <span className="mono qa__n">{String(n + 1).padStart(2, "0")}</span>
+                  <h3>{q}</h3>
+                  <p>{a}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="band" aria-labelledby="band-h">
+          <div className="wrap band__grid">
+            <div>
+              <Tag tone="ink">Use the API</Tag>
+              <h2 id="band-h">Scan from your terminal <span className="band__soft">or from this page.</span></h2>
+              <p className="band__text">The scanner is one POST request. Send an address you may test and read the same report as JSON.</p>
+              <div className="band__actions">
+                <a className="btn btn--ink" href="#scan">Scan a site <Arrow /></a>
+                <a className="btn btn--line" href={REPO}>Read the source code <Arrow /></a>
+              </div>
+            </div>
+            <div className="term term--band">
+              <p className="term__bar mono"><span>Terminal</span><span>bash</span></p>
+              <pre className="term__code mono"><code><span className="term__p">$</span> curl -X POST https://vulnx.vercel.app/api/scan \{"\n"}    -H 'Content-Type: application/json' \{"\n"}    -d '{"{"}"url": "example.com"{"}"}'{"\n\n"}<span className="term__out">{"{"} "security_grade": {"{"} "grade": "D", "score": 41, ... {"}"},{"\n"}  "vulnerabilities": [] {"}"}</span></code></pre>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <div className="wrap">
+          <div className="footer__top">
+            <div className="footer__about">
+              <Logo />
+              <p>A website security scanner for headers, certificates and injection leaks. Open source, built by Anurag Raghatwan.</p>
+            </div>
+            <div className="footer__cols">
+              <div><p className="tag tag--cobalt"><span className="tag__sq" />Scanner</p><a href="#scan">Scan a site</a><a href="#report">The report</a></div>
+              <div><p className="tag tag--mint"><span className="tag__sq" />Checks</p><a href="#checks">Headers and TLS</a><a href="#checks">XSS and SQL</a></div>
+              <div><p className="tag tag--amber"><span className="tag__sq" />Project</p><a href={REPO}>Source code</a><a href={`${REPO}/issues`}>Report a bug</a></div>
+              <div><p className="tag tag--coral"><span className="tag__sq" />Author</p><a href="https://anuragr3k.vercel.app/">Portfolio</a><a href="https://github.com/AnuragR3k">GitHub</a></div>
+            </div>
+          </div>
+          <p className="footer__word" aria-hidden="true">VulnX</p>
+          <div className="footer__legal">
+            <span>Scan only sites you own or have permission to test.</span>
+            <span>© {year} VulnX</span>
+          </div>
+        </div>
+      </footer>
     </>
   );
 }
 
-const host_el = document.createElement("div");
-host_el.hidden = true;
-document.body.append(host_el);
-createRoot(host_el).render(<App />);
+createRoot(document.getElementById("root")).render(<App />);
