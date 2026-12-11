@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from target_validation import is_public_ip, safe_get, validate_host
+
 
 HEADER_CHECKS = [
     {
@@ -186,8 +188,13 @@ def _analyze_ssl(hostname, port=443):
     }
 
     try:
+        validate_host(hostname, port)
         context = ssl.create_default_context()
         with socket.create_connection((hostname, port), timeout=8) as sock:
+            # Re-check the connected peer: DNS may differ from validate_host().
+            if not is_public_ip(sock.getpeername()[0]):
+                result["issues"].append("Target resolves to a private or reserved address")
+                return result
             with context.wrap_socket(sock, server_hostname=hostname) as ssock:
                 result["enabled"] = True
                 result["protocol"] = ssock.version()
@@ -296,7 +303,7 @@ def analyze_security_posture(target_url):
     headers = {}
     fetch_error = None
     try:
-        resp = requests.get(fetch_url, timeout=10, allow_redirects=True, verify=True)
+        resp = safe_get(fetch_url, timeout=10, verify=True)
         headers = {k.lower(): v for k, v in resp.headers.items()}
         final_url = resp.url
         if urlparse(final_url).scheme == "https":
@@ -304,7 +311,7 @@ def analyze_security_posture(target_url):
     except requests.exceptions.SSLError:
         fetch_error = "SSL certificate error when fetching headers"
         try:
-            resp = requests.get(fetch_url, timeout=10, allow_redirects=True, verify=False)
+            resp = safe_get(fetch_url, timeout=10, verify=False)
             headers = {k.lower(): v for k, v in resp.headers.items()}
         except Exception as e:
             fetch_error = str(e)
