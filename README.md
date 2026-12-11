@@ -45,7 +45,12 @@ npm run dev
 
 SIEM forwarding (Elasticsearch / Wazuh) is optional: see [README_SIEM.md](README_SIEM.md).
 
-On Vercel, set `VITE_API_URL` in the project settings to the Railway backend URL.
+## Deployment
+
+One Vercel project serves both halves: Vercel builds the Vite frontend, and
+`api/scan.py` runs the Flask app as a Vercel Function at `/api/scan`. Import the
+repo in Vercel and deploy; no extra settings are needed. Optional environment
+variables (`VULNX_CORS_ORIGINS`, `SIEM_*`) go in the Vercel project settings.
 
 ## Use Cases
 
