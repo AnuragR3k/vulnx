@@ -178,16 +178,7 @@ function Tag({ tone: t = "ink", children }) {
 }
 
 function Logo() {
-  return (
-    <a className="logo" href="#top">
-      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
-        <rect width="32" height="32" fill="#0a0e0c" />
-        <path d="M8 11l8 11 8-11" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="square" />
-        <rect x="22" y="6" width="5" height="5" fill="#c6f135" />
-      </svg>
-      VulnX
-    </a>
-  );
+  return <a className="logo" href="#top">VulnX</a>;
 }
 
 function ScanForm({ onReport, onBusy }) {
