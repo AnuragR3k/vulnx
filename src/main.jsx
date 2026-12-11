@@ -179,8 +179,92 @@ function Tag({ tone: t = "ink", children }) {
   );
 }
 
-function Logo() {
-  return <a className="logo" href="#top">VulnX</a>;
+/* Types a word out once, letter by letter, with a blinking block cursor after it. */
+function useTypeOnce(word, { delay = 250, speed = 110 } = {}) {
+  const [n, setN] = useState(() => (reducedMotion() ? word.length : 0));
+  useEffect(() => {
+    if (reducedMotion()) return undefined;
+    let i = 0;
+    let id;
+    const start = setTimeout(function step() {
+      i += 1;
+      setN(i);
+      if (i < word.length) id = setTimeout(step, speed);
+    }, delay);
+    return () => { clearTimeout(start); clearTimeout(id); };
+  }, [word, delay, speed]);
+  return word.slice(0, n);
+}
+
+function Logo({ typed = false }) {
+  const text = useTypeOnce("VulnX");
+  return (
+    <a className="logo" href="#top" aria-label="VulnX">
+      <span aria-hidden="true">{typed ? text : "VulnX"}</span>
+      {typed && <span className="logo__caret" aria-hidden="true" />}
+    </a>
+  );
+}
+
+/* A small terminal line that types and deletes what VulnX checks, in a loop. */
+const NAV_WORDS = ["headers", "tls certificate", "xss probes", "sql errors"];
+function NavTicker() {
+  const [word, setWord] = useState(0);
+  const [len, setLen] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const still = reducedMotion();
+  useEffect(() => {
+    if (still) return undefined;
+    const full = NAV_WORDS[word];
+    let t;
+    if (!deleting && len < full.length) t = setTimeout(() => setLen(len + 1), 70);
+    else if (!deleting) t = setTimeout(() => setDeleting(true), 1600);
+    else if (len > 0) t = setTimeout(() => setLen(len - 1), 35);
+    else t = setTimeout(() => { setDeleting(false); setWord((word + 1) % NAV_WORDS.length); }, 250);
+    return () => clearTimeout(t);
+  }, [len, deleting, word, still]);
+  return (
+    <p className="ticker mono" aria-hidden="true">
+      <span className="ticker__p">›</span> scanning <span className="ticker__w">{still ? "headers, tls, xss, sql" : NAV_WORDS[word].slice(0, len)}</span>
+      <span className="ticker__caret" />
+    </p>
+  );
+}
+
+/* A nav link whose letters decode from random glyphs into the word on hover. */
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/#$%&";
+function TypeLink({ href, children }) {
+  const [text, setText] = useState(children);
+  const timer = useRef();
+  function play() {
+    if (reducedMotion()) return;
+    clearInterval(timer.current);
+    let frame = 0;
+    const steps = children.length * 2;
+    timer.current = setInterval(() => {
+      frame += 1;
+      setText(children.split("").map((c, i) => (i < frame / 2 ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join(""));
+      if (frame >= steps) { clearInterval(timer.current); setText(children); }
+    }, 28);
+  }
+  useEffect(() => () => clearInterval(timer.current), []);
+  return (
+    <a href={href} onMouseEnter={play} onFocus={play} aria-label={children}>
+      <span aria-hidden="true">{text}</span>
+    </a>
+  );
+}
+
+/* True once the page has scrolled past the top, for the nav's glass state. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  return scrolled;
 }
 
 function ScanForm({ onReport, onBusy }) {
@@ -386,6 +470,7 @@ function App() {
   const [report, setReport] = useState(FIRST_REPORT);
   const [busy, setBusy] = useState(false);
   const [wordRef, wordIn] = useInView();
+  const scrolled = useScrolled();
 
   function onReport(next) {
     setReport(next);
@@ -401,14 +486,17 @@ function App() {
   return (
     <>
       <a className="skip" href="#scan">Skip to the scanner</a>
-      <header className="nav">
+      <header className={`nav${scrolled ? " is-scrolled" : ""}`}>
         <div className="wrap nav__bar">
-          <Logo />
+          <div className="nav__brand">
+            <Logo typed />
+            <NavTicker />
+          </div>
           <nav className="nav__links" aria-label="Main">
-            <a href="#report">Report</a>
-            <a href="#checks">Checks</a>
-            <a href="#questions">Questions</a>
-            <a href={REPO}>Source</a>
+            <TypeLink href="#report">Report</TypeLink>
+            <TypeLink href="#checks">Checks</TypeLink>
+            <TypeLink href="#questions">Questions</TypeLink>
+            <TypeLink href={REPO}>Source</TypeLink>
           </nav>
           <a className="btn btn--ink btn--sm" href="#scan">Scan a site</a>
         </div>
