@@ -363,7 +363,7 @@ function App() {
     setSecurityGrade(null);
     setError(null);
     try {
-      const response = await fetch("/api/scan", {
+      const response = await fetch(`${(import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "")}/api/scan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url, mode }),

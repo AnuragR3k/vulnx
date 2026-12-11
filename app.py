@@ -2,7 +2,6 @@ import os
 import logging
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import time
 from scanner import WebSecurityScanner  # Your custom scanner
 from siem_integration import SIEMForwarder
 from security_grade import analyze_security_posture
