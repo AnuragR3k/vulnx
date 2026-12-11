@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist-mono";
 import "./styles.css";
@@ -121,6 +121,45 @@ function checks(report) {
   return rows;
 }
 
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Counts a number up from 0 when it changes (skipped under reduced motion). */
+function useCountUp(value, ms = 900) {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (value == null || reducedMotion()) return setShown(value);
+    let frame;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / ms);
+      setShown(Math.round(value * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ms]);
+  return shown;
+}
+
+/* True once the element has scrolled into view, for one-time reveals. */
+function useInView() {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver !== "function") return setInView(true);
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        setInView(true);
+        io.disconnect();
+      }
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, inView];
+}
+
 function Arrow() {
   return (
     <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
@@ -151,7 +190,7 @@ function Logo() {
   );
 }
 
-function ScanForm({ onReport }) {
+function ScanForm({ onReport, onBusy }) {
   const [url, setUrl] = useState("");
   const [allowed, setAllowed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -165,6 +204,8 @@ function ScanForm({ onReport }) {
     const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 500);
     return () => clearInterval(id);
   }, [busy]);
+
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
 
   async function submit(event) {
     event.preventDefault();
@@ -216,21 +257,22 @@ function ScanForm({ onReport }) {
 }
 
 /* Hero picture: every check as a tile on the dotted paper, coloured by its result. */
-function CheckBoard({ report }) {
+function CheckBoard({ report, busy }) {
   const rows = checks(report);
   const g = report.grade;
+  const score = useCountUp(g?.score);
   return (
-    <div className="board paper" role="img" aria-label={`Grade ${g?.grade ?? "none"} for ${host(report.target)}: ${rows.filter((r) => r.status === "pass").length} of ${rows.length} checks passed`}>
+    <div className={`board paper${busy ? " is-scanning" : ""}`} role="img" aria-label={`Grade ${g?.grade ?? "none"} for ${host(report.target)}: ${rows.filter((r) => r.status === "pass").length} of ${rows.length} checks passed`}>
       <div className={`board__grade tone-${tone(g?.grade)}`}>
-        <span className="board__letter">{g?.grade ?? "?"}</span>
+        <span className="board__letter" key={report.scannedAt ?? "first"}>{busy ? "…" : g?.grade ?? "?"}</span>
         <span className="board__meta">
           <span className="mono">{host(report.target)}</span>
-          <span className="mono">{g ? `${g.score} / 100` : "no grade"}</span>
+          <span className="mono">{busy ? "scanning…" : g ? `${score} / 100` : "no grade"}</span>
         </span>
       </div>
-      <ul className="board__tiles">
-        {rows.map((r) => (
-          <li key={r.id} className={`tile tile--${r.status} tile--${r.tone}`}>
+      <ul className="board__tiles" key={report.scannedAt ?? "first"}>
+        {rows.map((r, n) => (
+          <li key={r.id} className={`tile tile--${r.status} tile--${r.tone}`} style={{ "--i": n }}>
             <span className="tile__kind mono">{r.kind}</span>
             <span className="tile__name">{r.name}</span>
             <span className="tile__status mono">{STATUS[r.status]}</span>
@@ -266,9 +308,9 @@ function Report({ report }) {
             <button type="button" className="text-link" onClick={download}>Download report <Arrow /></button>
           )}
         </div>
-        <ul className="evidence">
-          {rows.map((r) => (
-            <li key={r.id} className={`evidence__row is-${r.status}`}>
+        <ul className={`evidence${report.scannedAt ? " is-fresh" : ""}`} key={report.scannedAt ?? "first"}>
+          {rows.map((r, n) => (
+            <li key={r.id} className={`evidence__row is-${r.status}`} style={{ "--i": n }}>
               <p className="evidence__side mono">
                 <span>{r.kind}</span>
                 <span>{r.points}</span>
@@ -320,7 +362,7 @@ function Layers() {
               ))}
             </ul>
           </div>
-          <div className={`layer tone-bg-${layer.tone}`} aria-live="polite">
+          <div className={`layer tone-bg-${layer.tone}`} aria-live="polite" key={layer.id}>
             <p className="mono layer__count">Layer {String(i + 1).padStart(2, "0")} of 04</p>
             <h3>{layer.name}</h3>
             <p className="layer__line">{layer.line}</p>
@@ -328,7 +370,7 @@ function Layers() {
               <p className="term__bar mono"><span>Scan log</span><span>{layer.id}</span></p>
               <ol className="term__lines">
                 {layer.loop.map(([verb, text], n) => (
-                  <li key={verb + n} className={n === layer.flag ? "is-flag" : ""}>
+                  <li key={verb + n} className={n === layer.flag ? "is-flag" : ""} style={{ "--i": n }}>
                     <span className="mono term__verb">{verb}</span>
                     <span className="mono">{text}</span>
                   </li>
@@ -349,6 +391,8 @@ function Layers() {
 
 function App() {
   const [report, setReport] = useState(FIRST_REPORT);
+  const [busy, setBusy] = useState(false);
+  const [wordRef, wordIn] = useInView();
 
   function onReport(next) {
     setReport(next);
@@ -381,8 +425,8 @@ function App() {
         <section className="hero" aria-labelledby="hero-h">
           <div className="wrap">
             <h1 id="hero-h">
-              Scan your website.
-              <span className="dim">See what attackers see.</span>
+              <span className="line">Scan your website.</span>
+              <span className="line dim">See what attackers see.</span>
             </h1>
             <div className="hero__body">
               <div className="hero__text">
@@ -390,9 +434,9 @@ function App() {
                   VulnX grades six security headers and the TLS certificate, then tests the pages behind
                   your links for reflected XSS and SQL error leaks. Free, open source, no account.
                 </p>
-                <ScanForm onReport={onReport} />
+                <ScanForm onReport={onReport} onBusy={setBusy} />
               </div>
-              <CheckBoard report={report} />
+              <CheckBoard report={report} busy={busy} />
             </div>
           </div>
         </section>
@@ -451,7 +495,9 @@ function App() {
               <div><p className="tag tag--coral"><span className="tag__sq" />Author</p><a href="https://anuragr3k.vercel.app/">Portfolio</a><a href="https://github.com/AnuragR3k">GitHub</a></div>
             </div>
           </div>
-          <p className="footer__word" aria-hidden="true">VulnX</p>
+          <p ref={wordRef} className={`footer__word${wordIn ? " is-in" : ""}`} aria-hidden="true">
+            {"VulnX".split("").map((ch, n) => <span key={n} style={{ "--i": n }}>{ch}</span>)}
+          </p>
           <div className="footer__legal">
             <span>Scan only sites you own or have permission to test.</span>
             <span>© {year} VulnX</span>
