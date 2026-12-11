@@ -22,40 +22,54 @@ VulnX is a cybersecurity tool built to automate common web reconnaissance and vu
 - **Security:** Web reconnaissance, XSS testing, SSL/TLS analysis
 - **Environment:** Linux
 
-Installation
+## Installation
+
+```bash
 git clone https://github.com/AnuragR3k/vulnx.git
 cd vulnx
+```
 
-Backend
+**Backend** (Flask API on port 5000):
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python app.py
+```
 
-Frontend
-cd frontend
+**Frontend** (Vite on port 5173, proxies `/api` to the backend), in a second terminal:
+
+```bash
 npm install
 npm run dev
+```
 
-Use Cases
+SIEM forwarding (Elasticsearch / Wazuh) is optional: see [README_SIEM.md](README_SIEM.md).
+
+## Use Cases
+
 - Web application security testing
 - Bug bounty reconnaissance
 - Vulnerability assessment
 - Security research
 - Learning web application security
 - Automating repetitive security workflows
-Roadmap
+
+## Roadmap
+
 - [ ] More vulnerability detection modules
 - [ ] Improved reconnaissance
 - [ ] Automated security reports
 - [ ] Better scan visualization
 - [ ] Parallel scanning
 - [ ] Docker support
-Disclaimer
+
+## Disclaimer
+
 VulnX is intended for authorized security testing, research, and educational purposes only.
 Only scan systems that you own or have explicit permission to test.
-Author
+
+## Author
+
 Anurag
-
-
-

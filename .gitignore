@@ -1,2 +1,7 @@
 node_modules/
+dist/
+__pycache__/
+.venv/
+.env
 vulnx.sqlite3
+siem_fallback.log
