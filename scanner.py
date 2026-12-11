@@ -1,6 +1,7 @@
-import requests
 from bs4 import BeautifulSoup
 import urllib.parse
+
+from target_validation import safe_get
 
 
 class WebSecurityScanner:
@@ -15,7 +16,7 @@ class WebSecurityScanner:
             return
         try:
             self.visited.add(url)
-            resp = requests.get(url, timeout=5)
+            resp = safe_get(url, timeout=5)
             soup = BeautifulSoup(resp.text, "html.parser")
             for link in soup.find_all('a', href=True):
                 next_url = urllib.parse.urljoin(url, link['href'])
@@ -27,7 +28,7 @@ class WebSecurityScanner:
     def check_xss(self, url):
         payload = "<script>alert('XSS')</script>"
         try:
-            resp = requests.get(url, params={"input": payload}, timeout=5)
+            resp = safe_get(url, params={"input": payload}, timeout=5)
             if payload in resp.text:
                 self.vulnerabilities.append({"type": "XSS", "url": url})
         except:
@@ -42,7 +43,7 @@ class WebSecurityScanner:
             else:
                 test_url += f"?id={payload}"
             try:
-                resp = requests.get(test_url, timeout=5)
+                resp = safe_get(test_url, timeout=5)
                 if any(error in resp.text.lower() for error in ['sql', 'mysql', 'database', 'syntax error']):
                     self.vulnerabilities.append({"type": "SQL Injection", "url": test_url})
                     break  # Found SQL injection, no need to test other payloads

@@ -65,6 +65,14 @@ SIEM forwarding (Elasticsearch / Wazuh) is optional: see [README_SIEM.md](README
 - [ ] Parallel scanning
 - [ ] Docker support
 
+## Security
+
+- Scan targets must be public `http`/`https` URLs: private, loopback, link-local,
+  multicast, reserved and cloud-metadata addresses are refused, and redirects are
+  validated hop by hop.
+- CORS allows `https://vulnx.vercel.app` and `http://localhost:5173`. Add more
+  origins with `VULNX_CORS_ORIGINS` (comma-separated).
+
 ## Disclaimer
 
 VulnX is intended for authorized security testing, research, and educational purposes only.

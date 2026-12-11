@@ -1,0 +1,2 @@
+# Tests only, not needed at runtime.
+pytest==9.2.0
