@@ -4,6 +4,8 @@
 
 VulnX is a cybersecurity tool built to automate common web reconnaissance and vulnerability discovery workflows. It combines security checks, reconnaissance, and scan results into a single workflow.
 
+![VulnX: the scanner, how it tests pages, and the report on the dark band](docs/screenshot.jpg)
+
 ## Features
 
 - 🔎 Web reconnaissance
@@ -51,6 +53,14 @@ One Vercel project serves both halves: Vercel builds the Vite frontend, and
 `api/scan.py` runs the Flask app as a Vercel Function at `/api/scan`. Import the
 repo in Vercel and deploy; no extra settings are needed. Optional environment
 variables (`VULNX_CORS_ORIGINS`, `SIEM_*`) go in the Vercel project settings.
+
+## Frontend design
+
+The page is built with the [taste-skill](https://github.com/Leonxlnx/taste-skill) design kit
+(`design-taste-frontend` 2.5.1): its hero, palette, type pairing and scroll moment were dealt by the kit's
+scripts, the kit files the page uses live in `public/assets`, and the page passed the kit's finish gate
+(layout, copy, accessibility and speed checks at desktop, tablet and phone widths). The dealt choices and
+the one waiver are in `.taste-skill/`.
 
 ## Use Cases
 

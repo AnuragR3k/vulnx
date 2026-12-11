@@ -5,3 +5,8 @@ __pycache__/
 .env
 vulnx.sqlite3
 siem_fallback.log
+
+# design kit checks (taste-skill)
+.taste-skill/chrome-*/
+.taste-skill/gate/
+shots/

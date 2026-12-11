@@ -1,0 +1,20 @@
+{
+  "palettes": [
+    "stone-blueprint"
+  ],
+  "types": [
+    "host"
+  ],
+  "dealt": [
+    "host",
+    "urbanist",
+    "funnel"
+  ],
+  "moments": [
+    {
+      "id": "letters-assemble",
+      "at": "2026-12-11T17:02:33.796Z",
+      "seed": "f3550288"
+    }
+  ]
+}
